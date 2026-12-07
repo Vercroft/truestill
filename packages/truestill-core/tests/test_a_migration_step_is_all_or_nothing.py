@@ -50,6 +50,8 @@ from truestill_core.catalog import CURRENT_SCHEMA_VERSION, Catalog
 _STEP = 4
 _COLUMN = "event_id"
 _TABLES = ("events", "skipped_clusters")
+#: The concurrent openers' busy_timeout: the race is the subject, not how fast a loaded disk commits.
+_OPENER_TIMEOUT_S = 60.0
 
 
 class _PowerLossError(Exception):
@@ -236,6 +238,15 @@ def test_concurrent_openers_of_a_behind_catalog_all_succeed(tmp_path: Path) -> N
     all-or-nothing ones above - those pass either way. Deferred starts on SHARED, SQLite refuses
     the SHARED->RESERVED upgrade immediately without honouring `busy_timeout`, and the failures
     come back as `database is locked` instead.
+
+    ⚠ **The openers wait up to 60 s, not `sqlite3.connect`'s 5 s.** CI run 47810270667 failed here
+    with five `database is locked` after about 5 s, on a change that touched no code. A waiter
+    waits out the holder's whole chain - 20 per-step commits, plus the 2 s the barrier below
+    holds it - and on a loaded disk those commits alone can take longer than 5 s. Side by side
+    on four CPUs beside fsync-heavy writers, 5 s failed 1 and 1 run of 200 in two batches and
+    60 s none; with every step held 0.2 s longer, as a slow commit does, 32 of 32 and none. A
+    deferred `BEGIN` is still refused at 0.00 s, without the busy handler, whatever the timeout,
+    and fails every run.
     """
     db = tmp_path / "catalog.sqlite"
     _at_version_three(db)
@@ -244,6 +255,11 @@ def test_concurrent_openers_of_a_behind_catalog_all_succeed(tmp_path: Path) -> N
     start = threading.Barrier(openers)
     checked = threading.Barrier(openers, timeout=2.0)
     real_columns = catalog_module._column_names
+    real_connect = sqlite3.connect
+
+    def patient_connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        kwargs.setdefault("timeout", _OPENER_TIMEOUT_S)
+        return real_connect(*args, **kwargs)
 
     def gated(conn: sqlite3.Connection) -> set[str]:
         """Hold every opener AFTER its column check and BEFORE it acts - forcing the race."""
@@ -263,7 +279,10 @@ def test_concurrent_openers_of_a_behind_catalog_all_succeed(tmp_path: Path) -> N
             with lock:
                 outcomes.append(f"{type(error).__name__}: {error}")
 
-    with patch.object(catalog_module, "_column_names", gated):
+    with (
+        patch.object(catalog_module, "_column_names", gated),
+        patch.object(sqlite3, "connect", patient_connect),
+    ):
         threads = [threading.Thread(target=opener) for _ in range(openers)]
         for thread in threads:
             thread.start()
