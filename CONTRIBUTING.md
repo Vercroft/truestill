@@ -91,7 +91,7 @@ returns zero on a red suite.
 | `.github/workflows/` | CI with its Gate summary, the release, the secret scan, CodeQL, Scorecard and the link checks |
 | `.github/requirements/` | Hash-pinned CI tools (zizmor) |
 | `.github/ISSUE_TEMPLATE/` | The bug report form and the issue chooser settings |
-| `.github/dependabot.yml` | Monthly grouped updates for the actions, the Python and npm packages and the CI tools |
+| `.github/dependabot.yml` | One monthly pull request of updates for the actions, the Python and npm packages and the CI tools |
 
 ## Removed documents
 
