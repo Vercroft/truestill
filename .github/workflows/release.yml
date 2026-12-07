@@ -68,7 +68,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         # No cache in a release build: a cache a pull request wrote must never feed a published build.
         with:
           enable-cache: false
@@ -100,7 +100,7 @@ jobs:
       # definition the Makefile's `frontend` target also runs. `shell: bash` is present on the
       # Windows runner; GNU make is not promised there, which is why this does not go through it.
       - name: Set up Node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: packages/truestill-app/frontend/.nvmrc
           package-manager-cache: false
@@ -538,7 +538,7 @@ jobs:
       contents: write # create the release
       id-token: write # the OIDC token sigstore signs with
     steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
           merge-multiple: true
@@ -564,7 +564,7 @@ jobs:
       # certificate and log entry together, so a verifier needs only the bundle and the file.
       # ONE file is signed - the checksums - because that transitively covers every artifact and
       # gives a user one command to run rather than one per download.
-      - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22 # v4.1.0
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Sign the checksums
         run: cosign sign-blob --yes --bundle out/SHA256SUMS.sigstore.json out/SHA256SUMS
